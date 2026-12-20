@@ -124,5 +124,22 @@ def online(code: str, start: date, end: date) -> tuple[pd.DataFrame, str]:
     raise DataError("两个行情源均未返回有效日线，请稍后重试或导入本地数据。")
 
 
+def restrict_dates(
+    frames: dict[str, pd.DataFrame], start: date | None, end: date | None
+) -> dict[str, pd.DataFrame]:
+    """Apply inclusive bounds before computing features or choosing common windows."""
+    if start and end and start > end:
+        raise DataError("起始日期不能晚于截止日期。")
+    result = {}
+    lower = pd.Timestamp(start) if start else None
+    upper = pd.Timestamp(end) if end else None
+    for key, frame in frames.items():
+        selected = frame.loc[lower:upper]
+        if selected.empty:
+            raise DataError(f"{key} 在指定日期范围内没有行情。")
+        result[key] = selected
+    return result
+
+
 def last_complete_date() -> date:
     return pd.Timestamp.now(tz="Asia/Shanghai").date() - timedelta(days=1)

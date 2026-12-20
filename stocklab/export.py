@@ -24,6 +24,13 @@ def package(report: Report, sources: dict[str, str], models: tuple[str, ...]) ->
         horizon=HORIZON,
         one_way_bps=COSTS,
         validation_choice=report.selected,
+        evaluation_windows={
+            row.symbol: {
+                "first_signal": row.first.date().isoformat(),
+                "last_exit": row.last.date().isoformat(),
+            }
+            for row in report.coverage.itertuples(index=False)
+        },
         versions=versions,
     )
     result = BytesIO()

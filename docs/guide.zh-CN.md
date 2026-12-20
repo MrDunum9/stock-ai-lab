@@ -43,6 +43,16 @@ python -m pip install -r requirements-models.txt
 python -m stocklab --models Logistic "Random Forest" XGBoost Paddle
 ```
 
+## 限定回测范围
+
+命令行对示例、本地文件和在线行情均支持起止日期，包含首尾两天。先筛选再训练，日期范围也包括训练期。本地输入不指定日期时保留所有行。
+
+```sh
+python -m stocklab --files a.csv b.xlsx --start 2020-01-01 --end 2025-12-31 --out study.zip
+```
+
+不同标的的可用日期可能不同。核对界面中的实际评估日期，或查看报告 `run.json` 的 `evaluation_windows`。其中 `first_signal` 为首个评估信号日期，`last_exit` 为最后一个完整持有窗口的结束日期。
+
 ## 解读四个页面
 
 1. **实验概览**展示各标的相对价格和成本敏感度。10 bp 等于单边 0.1%，20 bp 等于单边 0.2%。平均收益是各标的累计收益的算术平均，最差回撤取单只标的最大跌幅。

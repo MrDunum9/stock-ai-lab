@@ -124,7 +124,8 @@ if "study" not in st.session_state:
 
 bars, result, providers, trained = st.session_state["study"]
 last = result.detail[result.detail.period == PERIODS[-1]]
-low, high = last["first"].min(), last["last"].max()
+coverage = result.coverage.set_index("symbol")
+low, high = coverage["first"].min(), coverage["last"].max()
 st.html(f"""<div class="lab-overline">STOCK AI LAB　 /　 WALK-FORWARD</div>
 <div class="lab-head">跨标的策略评估</div>
 <div class="lab-note">{mode}　 ·　 评估期 {low:%Y-%m-%d} — {high:%Y-%m-%d}　 ·　 {len(trained)} 个模型</div>""")
@@ -137,6 +138,19 @@ if mode == SOURCE_OPTIONS[2]:
     )
 elif mode == SOURCE_OPTIONS[1]:
     st.caption("结果按上次提交的文件顺序编号，更改文件后请重新运行。")
+
+if (
+    coverage["first"].nunique() > 1
+    or coverage["last"].nunique() > 1
+    or any(frame.index[-1] != coverage.loc[key, "last"] for key, frame in bars.items())
+):
+    with st.expander("各标的实际评估日期 · 部分数据未对齐", expanded=True):
+        st.caption("按每只股票的完整五日交易窗口计算。请核对末日，避免将较早的结果当作最新行情。")
+        st.dataframe(
+            coverage.rename(columns={"first": "首个信号", "last": "最后退出"})
+            .rename_axis("标的")
+            .astype(str)
+        )
 
 view, asset, quality, export = st.tabs(["实验概览", "单标的回测", "概率评估", "导出报告"])
 with view:
@@ -151,7 +165,13 @@ with view:
         with st.container(border=True):
             st.markdown("**标的走势**")
             st.caption("评估期内首个收盘价归一为 1")
-            prices = pd.concat({k: v.loc[low:high, "close"] for k, v in bars.items()}, axis=1)
+            prices = pd.concat(
+                {
+                    k: v.loc[coverage.loc[k, "first"] : coverage.loc[k, "last"], "close"]
+                    for k, v in bars.items()
+                },
+                axis=1,
+            )
             normalized = prices.apply(lambda x: x / x.dropna().iloc[0])
             st.altair_chart(
                 charts.lines(normalized.iloc[:, :6], "相对价格"), theme=None, width="stretch"
@@ -205,6 +225,9 @@ with asset:
     st.markdown("**评估期净值**")
     st.altair_chart(
         charts.lines(curve.set_index("date")[[chosen, HOLD]], "净值"), theme=None, width="stretch"
+    )
+    st.caption(
+        f"净值区间 {stat['first']:%Y-%m-%d} 至 {stat['last']:%Y-%m-%d}，原始行情截至 {bars[ticker].index[-1]:%Y-%m-%d}。"
     )
     st.markdown("**最近 90 条日线**")
     st.altair_chart(charts.candles(bars[ticker]), theme=None, width="stretch")

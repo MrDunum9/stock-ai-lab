@@ -26,6 +26,12 @@ class Report:
     curves: pd.DataFrame
     scores: pd.DataFrame
 
+    @property
+    def coverage(self) -> pd.DataFrame:
+        """Actual first signal and final exit for each asset, after calendar alignment."""
+        final = self.detail.loc[self.detail.period.eq(PERIODS[-1]), ["symbol", "first", "last"]]
+        return final.drop_duplicates().reset_index(drop=True)
+
 
 def windows(universe: dict[str, pd.DataFrame]) -> tuple[pd.Timestamp, ...]:
     if not universe or any(frame.empty for frame in universe.values()):

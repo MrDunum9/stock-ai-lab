@@ -46,6 +46,8 @@ Supply at least 250 overlapping sessions, preferably several years. Each file is
 python -m stocklab --files asset-a.csv asset-b.xlsx --out comparison.zip
 ```
 
+Use `--start YYYY-MM-DD` and `--end YYYY-MM-DD` to filter the demo, files or downloaded bars before training. Both bounds are inclusive. Local inputs default to all rows. The CLI prints each asset's evaluation window. Check `evaluation_windows` in `run.json` for the first signal and last exit after alignment.
+
 ### Optional data and models
 
 | Capability | Install |
