@@ -152,6 +152,15 @@ if (
             .astype(str)
         )
 
+if not result.gaps.empty:
+    with st.expander(f"数据检查 · {len(result.gaps)} 条相对其他标的缺少的日线", expanded=True):
+        st.caption(
+            "仅比较共同区间内其他标的出现过的日期。可能是停牌、交易日历差异或漏数，未自动填补。"
+        )
+        st.dataframe(
+            result.gaps.rename(columns={"symbol": "标的", "date": "待核对日期"}), hide_index=True
+        )
+
 view, asset, quality, export = st.tabs(["实验概览", "单标的回测", "概率评估", "导出报告"])
 with view:
     a, b, c, d = st.columns(4)
@@ -229,6 +238,40 @@ with asset:
     st.caption(
         f"净值区间 {stat['first']:%Y-%m-%d} 至 {stat['last']:%Y-%m-%d}，原始行情截至 {bars[ticker].index[-1]:%Y-%m-%d}。"
     )
+    records = result.trades
+    fills = records[
+        (records.symbol == ticker)
+        & (records.period == PERIODS[-1])
+        & (records.rule == chosen)
+        & (records.bps == bps)
+    ]
+    st.markdown("**逐笔模拟交易**")
+    if fills.empty:
+        st.caption("所选规则在评估期没有交易。")
+    else:
+        st.caption(
+            f"盈利交易占比 {(fills.net_return > 0).mean():.1%}　·　每笔平均净收益 {fills.net_return.mean():+.2%}　·　最差单笔 {fills.net_return.min():+.2%}"
+        )
+        table = fills[
+            [
+                "signal_date",
+                "entry_date",
+                "exit_date",
+                "bars",
+                "gross_return",
+                "cost_drag",
+                "net_return",
+            ]
+        ].copy()
+        table.columns = ["信号日", "买入日", "卖出日", "持有日数", "毛收益", "成本影响", "净收益"]
+        for col in table.columns[:3]:
+            table[col] = table[col].dt.date
+        st.dataframe(table.style.format({c: "{:.3%}" for c in table.columns[-3:]}), hide_index=True)
+        st.download_button(
+            "下载当前交易明细",
+            fills.to_csv(index=False).encode("utf-8-sig"),
+            f"{ticker}-trades.csv",
+        )
     st.markdown("**最近 90 条日线**")
     st.altair_chart(charts.candles(bars[ticker]), theme=None, width="stretch")
     market = bars[ticker].join(features(bars[ticker]))
@@ -246,7 +289,9 @@ with quality:
     st.caption("仅使用末日前已结算的样本重新训练，估计未扣费的正收益概率。此表不参与评分。")
 with export:
     st.markdown("**本次实验报告**")
-    st.write("ZIP 内含逐标的结果、概率评分、样本外预测、净值、末日估计、汇总及运行参数。")
+    st.write(
+        "ZIP 内含模拟交易明细、日期缺口、逐标的结果、概率评分、样本外预测、净值、末日估计、汇总及运行参数。"
+    )
     st.caption("报告包含日期、标的代号和衍生指标。请根据数据来源的授权范围使用。")
     st.download_button(
         "下载 ZIP", package(result, providers, trained), "stock-ai-lab.zip", mime="application/zip"

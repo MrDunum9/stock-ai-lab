@@ -49,6 +49,8 @@ def main() -> None:
         print("Sources", providers)
         print("Evaluation window by asset")
         print(result.coverage.to_string(index=False))
+        if not result.gaps.empty:
+            print("Dates missing relative to peers", result.gaps.groupby("symbol").size().to_dict())
         print("Validation choice", result.selected)
         print(result.summary.round(4).to_string(index=False))
         if args.out:

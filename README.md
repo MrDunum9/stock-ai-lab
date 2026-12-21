@@ -30,6 +30,10 @@ python -m streamlit run app.py
 
 For a headless experiment, run `python -m stocklab --out demo.zip`. The command refuses to overwrite an existing report. Open `run.json` for the selected rule and dependency versions, then compare `summary.csv` and the individual rows in `detail.csv`. A cash selection means no candidate cleared the validation threshold.
 
+### Audit a run
+
+Open **单标的回测** to review entry and exit dates, costs and net returns for each simulated trade. The ZIP includes all periods, assets, rules and both costs in `trades.csv`. Filter to a single asset, period, rule and cost before compounding returns. `gaps.csv` flags dates seen in another instrument but missing from this one within the common range. No prices are imputed.
+
 ## Bring your own daily bars
 
 Use one UTF-8 CSV or XLSX workbook per instrument. The first worksheet must contain these fields. Extra columns are ignored.

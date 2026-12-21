@@ -40,6 +40,8 @@ The final window reports all candidates, including losing ones. Choosing a new r
 | `forecasts.csv` | Daily probabilities, validation or evaluation window and realized gross return |
 | `curves.csv` | Daily evaluation equity by asset and cost |
 | `scores.csv` | Accuracy and Brier score by period, model and asset |
+| `trades.csv` | Completed simulated round trips including buy-and-hold. Net return equals gross return less cost drag. Cash has no trades. |
+| `gaps.csv` | Dates observed by a peer but absent from an instrument inside the shared date range |
 | `latest.csv` | Probabilities at each asset's last bar in the shared range |
 
 Repeated parameter searches, survivorship bias and revisions to adjusted data can materially affect results. These experiments do not model order-book execution or jointly allocated capital.

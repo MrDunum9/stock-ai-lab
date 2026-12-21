@@ -36,7 +36,16 @@ def package(report: Report, sources: dict[str, str], models: tuple[str, ...]) ->
     result = BytesIO()
     with ZipFile(result, "w", compression=ZIP_DEFLATED) as archive:
         archive.writestr("run.json", json.dumps(meta, ensure_ascii=False, indent=2))
-        for name in ("summary", "detail", "scores", "forecasts", "curves", "latest"):
-            content = getattr(report, name).to_csv(index=False, float_format="%.9g")
+        for name in (
+            "summary",
+            "detail",
+            "scores",
+            "forecasts",
+            "curves",
+            "latest",
+            "trades",
+            "gaps",
+        ):
+            content = getattr(report, name).to_csv(index=False, float_format="%.15g")
             archive.writestr(f"{name}.csv", content.encode("utf-8-sig"))
     return result.getvalue()

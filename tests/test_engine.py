@@ -88,11 +88,38 @@ class ResearchTests(unittest.TestCase):
         with self.assertRaises(DataError):
             windows({"X": self.inputs["ALPHA"].head(300), "Y": self.inputs["BRAVO"].tail(300)})
 
+    def test_ledger_matches_every_rule(self):
+        keys = ["symbol", "period", "rule", "bps"]
+        groups = self.result.trades.groupby(keys)
+        counts = groups.size()
+        compounded = groups.net_return.apply(lambda r: (1 + r).prod() - 1)
+        for idx, row in self.result.detail.set_index(keys).iterrows():
+            self.assertEqual(counts.get(idx, 0), row.trades)
+            self.assertAlmostEqual(compounded.get(idx, 0), row["return"], places=11)
+
+    def test_round_trip_timing(self):
+        t = self.result.trades
+        active = t[t.rule != HOLD]
+        self.assertTrue(active.bars.eq(5).all())
+        self.assertTrue((t.entry_date > t.signal_date).all())
+        self.assertTrue((t.exit_date > t.entry_date).all())
+        np.testing.assert_allclose(t.gross_return - t.cost_drag, t.net_return, atol=1e-14)
+
+    def test_peer_gaps(self):
+        x = self.inputs["ALPHA"]
+        missing = x.index[300]
+        common = x.index[330]
+        study = experiment({"A": x.drop([missing, common]), "B": x.drop(common)}, self.models)
+        self.assertEqual(study.gaps.values.tolist(), [["A", missing]])
+        self.assertTrue(self.result.gaps.empty)
+
     def test_report_format(self):
         content = package(self.result, dict.fromkeys(self.inputs, "synthetic"), self.models)
         with ZipFile(BytesIO(content)) as bundle:
             self.assertIsNone(bundle.testzip())
-            self.assertEqual(len(bundle.namelist()), 7)
+            self.assertEqual(len(bundle.namelist()), 9)
+            self.assertIn("trades.csv", bundle.namelist())
+            self.assertIn("gaps.csv", bundle.namelist())
             self.assertEqual(
                 json.loads(bundle.read("run.json"))["validation_choice"], self.result.selected
             )

@@ -25,6 +25,8 @@ class Report:
     latest: pd.DataFrame
     curves: pd.DataFrame
     scores: pd.DataFrame
+    trades: pd.DataFrame
+    gaps: pd.DataFrame
 
     @property
     def coverage(self) -> pd.DataFrame:
@@ -82,6 +84,39 @@ def execute(
     return path, metrics
 
 
+def ledger(prices: pd.DataFrame, orders: pd.DataFrame, bps: int) -> pd.DataFrame:
+    """Reconstruct round trips directly from the execution grid, including passive holding."""
+    slot, column = np.nonzero(orders.to_numpy(dtype=bool))
+    signal = np.r_[slot * HORIZON, 0]
+    entry = signal + 1
+    exit_row = np.r_[slot * HORIZON + HORIZON, len(prices) - 1]
+    factor = prices.close.to_numpy()[exit_row] / prices.open.to_numpy()[entry]
+    net = factor * (1 - bps / 10000) ** 2
+    return pd.DataFrame(
+        {
+            "rule": [*orders.columns[column], HOLD],
+            "signal_date": prices.index[signal],
+            "entry_date": prices.index[entry],
+            "exit_date": prices.index[exit_row],
+            "bars": exit_row - signal,
+            "gross_return": factor - 1,
+            "cost_drag": factor - net,
+            "net_return": net - 1,
+            "bps": bps,
+        }
+    )
+
+
+def calendar_gaps(universe, bounds):
+    """Only flag dates actually observed for a peer inside the shared range."""
+    calendars = {s: f.loc[bounds[0] : bounds[-1]].index for s, f in universe.items()}
+    union = pd.DatetimeIndex(sorted(set().union(*calendars.values())))
+    return pd.DataFrame(
+        [(s, d) for s, index in calendars.items() for d in union.difference(index)],
+        columns=["symbol", "date"],
+    )
+
+
 def select(detail: pd.DataFrame) -> tuple[str, pd.Series]:
     """No evaluation returns, trade counts or drawdowns enter this ranking."""
     eligible = detail[(detail.period != PERIODS[-1]) & ~detail.rule.isin([HOLD, CASH])].copy()
@@ -100,6 +135,7 @@ def experiment(
     if not models or len(set(models)) != len(models):
         raise DataError("请至少选择一种模型，且不要重复。")
     bounds = windows(universe)
+    trades = []
     logs, estimates, scores, curves, snapshots = [], [], [], [], []
     for symbol, raw in universe.items():
         bars = raw.loc[bounds[0] : bounds[-1]]
@@ -137,6 +173,7 @@ def experiment(
             block = bars.iloc[first:right]
             for cost in COSTS:
                 path, stats = execute(block, orders, cost)
+                trades.append(ledger(block, orders, cost).assign(symbol=symbol, period=period))
                 logs.append(
                     stats.assign(
                         symbol=symbol,
@@ -174,4 +211,6 @@ def experiment(
         pd.concat(snapshots, ignore_index=True),
         pd.concat(curves, ignore_index=True),
         pd.DataFrame(scores),
+        pd.concat(trades, ignore_index=True),
+        calendar_gaps(universe, bounds),
     )
