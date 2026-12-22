@@ -8,9 +8,17 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from . import __version__
 from .engine import COSTS, Report
 from .models import HORIZON
+from .portfolio import Portfolio, combine
 
 
-def package(report: Report, sources: dict[str, str], models: tuple[str, ...]) -> bytes:
+def package(
+    report: Report,
+    sources: dict[str, str],
+    models: tuple[str, ...],
+    portfolio: Portfolio | None = None,
+) -> bytes:
+    if portfolio is None:
+        portfolio = combine(report.curves)
     versions = {}
     for dist in ["numpy", "pandas", "scikit-learn", "xgboost", "paddlepaddle", "akshare"]:
         try:
@@ -32,6 +40,7 @@ def package(report: Report, sources: dict[str, str], models: tuple[str, ...]) ->
             for row in report.coverage.itertuples(index=False)
         },
         versions=versions,
+        initial_weights=portfolio.weights.to_dict(),
     )
     result = BytesIO()
     with ZipFile(result, "w", compression=ZIP_DEFLATED) as archive:
@@ -48,4 +57,12 @@ def package(report: Report, sources: dict[str, str], models: tuple[str, ...]) ->
         ):
             content = getattr(report, name).to_csv(index=False, float_format="%.15g")
             archive.writestr(f"{name}.csv", content.encode("utf-8-sig"))
+        for name, table in [
+            ("portfolio", portfolio.history),
+            ("risk", portfolio.risk),
+            ("attribution", portfolio.attribution),
+        ]:
+            archive.writestr(
+                f"{name}.csv", table.to_csv(index=False, float_format="%.15g").encode("utf-8-sig")
+            )
     return result.getvalue()

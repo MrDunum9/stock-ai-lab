@@ -8,6 +8,7 @@ from .data import DataError, example, last_complete_date, online, read_file, res
 from .engine import experiment
 from .export import package
 from .models import DEFAULT_MODELS, available
+from .portfolio import combine
 
 
 def main() -> None:
@@ -25,6 +26,12 @@ def main() -> None:
     )
     parser.add_argument("--models", nargs="+", choices=available(), default=DEFAULT_MODELS)
     parser.add_argument("--out", type=Path, help="Create a new ZIP with the complete report")
+    parser.add_argument(
+        "--weights",
+        nargs="+",
+        type=float,
+        help="Relative starting amounts in input order (default: equal)",
+    )
     args = parser.parse_args()
     if args.start and args.end and args.start > args.end:
         parser.error("--start must not be later than --end")
@@ -46,6 +53,10 @@ def main() -> None:
         bars = restrict_dates(bars, args.start, args.end)
         names = tuple(args.models)
         result = experiment(bars, names)
+        portfolio = combine(result.curves, args.weights)
+        print("Initial weights", portfolio.weights.to_dict())
+        print("Portfolio risk")
+        print(portfolio.risk.to_string(index=False, float_format="{:.4f}".format))
         print("Sources", providers)
         print("Evaluation window by asset")
         print(result.coverage.to_string(index=False))
@@ -55,7 +66,7 @@ def main() -> None:
         print(result.summary.round(4).to_string(index=False))
         if args.out:
             with args.out.open("xb") as handle:
-                handle.write(package(result, providers, names))
+                handle.write(package(result, providers, names, portfolio))
     except (DataError, OSError) as error:
         parser.error(str(error))
 

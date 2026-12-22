@@ -30,6 +30,16 @@ python -m streamlit run app.py
 
 For a headless experiment, run `python -m stocklab --out demo.zip`. The command refuses to overwrite an existing report. Open `run.json` for the selected rule and dependency versions, then compare `summary.csv` and the individual rows in `detail.csv`. A cash selection means no candidate cleared the validation threshold.
 
+### Portfolio comparison
+
+Open **组合分析** to compare the evaluation equity and drawdown against a buy-and-hold portfolio with the same initial weights. Leave weights empty for equal funding or enter relative amounts in input order. For the three synthetic series, try:
+
+```sh
+python -m stocklab --weights 5 3 2 --out weighted.zip
+```
+
+The weights apply only to evaluation. Each asset keeps its own gains or losses. No capital is transferred between assets. The unweighted overview and validation ranking remain unchanged. See [portfolio assumptions](docs/method.md#portfolio-accounting) before comparing results.
+
 ### Audit a run
 
 Open **单标的回测** to review entry and exit dates, costs and net returns for each simulated trade. The ZIP includes all periods, assets, rules and both costs in `trades.csv`. Filter to a single asset, period, rule and cost before compounding returns. `gaps.csv` flags dates seen in another instrument but missing from this one within the common range. No prices are imputed.
@@ -71,7 +81,7 @@ The base installation includes logistic regression, random forest, a 120-session
 - **Forecasts** estimate whether the fifth close exceeds the next open. Brier scores measure probability error. Lower is better.
 - **Execution** uses non-overlapping five-session positions. Both entry and exit incur 10 or 20 basis points in separate scenarios.
 - **Selection** penalizes drawdowns and checks the weaker validation window. The evaluation window is excluded from ranking.
-- **Aggregation** reports the mean of individual asset returns and the worst individual drawdown. It does not simulate a funded portfolio.
+- **Aggregation** reports the mean of individual asset returns and the worst individual drawdown. The separate portfolio view tracks fixed initial allocations over time.
 
 Historical simulations omit liquidity limits, suspensions, price limits, taxes beyond assumed costs and additional slippage. Results depend on universe selection, data revisions and entry timing. This is research software, not investment advice. There is no broker connection or order execution.
 

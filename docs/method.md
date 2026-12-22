@@ -43,5 +43,14 @@ The final window reports all candidates, including losing ones. Choosing a new r
 | `trades.csv` | Completed simulated round trips including buy-and-hold. Net return equals gross return less cost drag. Cash has no trades. |
 | `gaps.csv` | Dates observed by a peer but absent from an instrument inside the shared date range |
 | `latest.csv` | Probabilities at each asset's last bar in the shared range |
+| `portfolio.csv` | Portfolio equity and drawdown by date, rule and cost |
+| `risk.csv` | Cumulative and excess return, maximum drawdown, trough date, worst daily return and daily volatility |
+| `attribution.csv` | Initial and ending weights, asset returns and contributions |
+
+## Portfolio accounting
+
+Normalize nonnegative input amounts to a unit budget. At each date in the union of evaluation calendars, sum the individual after-cost equity curves multiplied by their initial weights. Before a sleeve starts its value is one. Carry the last marked value through missing dates, which can understate risk. No raw price bars are imputed. The comparison uses the same weights for buy-and-hold. Individual costs are already in each curve.
+
+Contributions are initial weights times asset returns. Daily volatility is the sample standard deviation of successive portfolio returns, without annualization. The trough is the first date of the deepest loss from the running peak. Weight changes after observing results are exploratory.
 
 Repeated parameter searches, survivorship bias and revisions to adjusted data can materially affect results. These experiments do not model order-book execution or jointly allocated capital.

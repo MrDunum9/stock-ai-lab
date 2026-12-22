@@ -11,6 +11,7 @@ from stocklab.data import DataError, example, last_complete_date, online, read_f
 from stocklab.engine import CASH, COSTS, HOLD, PERIODS, experiment
 from stocklab.export import package
 from stocklab.models import DEFAULT_MODELS, available, features
+from stocklab.portfolio import combine
 
 st.set_page_config(page_title="Stock AI Lab", layout="wide", initial_sidebar_state="expanded")
 st.html("""
@@ -161,7 +162,69 @@ if not result.gaps.empty:
             result.gaps.rename(columns={"symbol": "标的", "date": "待核对日期"}), hide_index=True
         )
 
-view, asset, quality, export = st.tabs(["实验概览", "单标的回测", "概率评估", "导出报告"])
+view, basket, asset, quality, export = st.tabs(
+    ["实验概览", "组合分析", "单标的回测", "概率评估", "导出报告"]
+)
+with basket:
+    st.markdown("**起始资金分配**")
+    st.caption(
+        "默认等权。自定义时按下方顺序输入相对份额，系统自动归一化。各标的独立滚动，不做每日再平衡。"
+    )
+    st.caption("标的顺序　" + " / ".join(bars))
+    raw_weights = st.text_input(
+        "相对份额（空格或逗号分隔）", placeholder="留空使用等权", key="weights_" + str(tuple(bars))
+    )
+    try:
+        amounts = (
+            [float(v) for v in raw_weights.replace("，", " ").replace(",", " ").split()]
+            if raw_weights.strip()
+            else None
+        )
+        portfolio = combine(result.curves, amounts)
+    except ValueError as exc:
+        st.error(str(exc) if isinstance(exc, DataError) else "请输入数值权重。")
+        portfolio = None
+    if portfolio is not None:
+        col1, col2 = st.columns(2)
+        rule = col1.selectbox(
+            "组合规则",
+            [name for name in last.rule.unique() if name != HOLD],
+            index=list(last.rule.unique()).index(result.selected),
+        )
+        charge = col2.selectbox("组合单边成本（bp）", COSTS)
+        risk = portfolio.risk[portfolio.risk.bps == charge].set_index("rule")
+        picked = risk.loc[rule]
+        for col, title, key in zip(
+            st.columns(4),
+            ["组合收益", "相对持有", "最大回撤", "最差单日"],
+            ["total_return", "excess", "max_drawdown", "worst_day"],
+            strict=True,
+        ):
+            col.metric(title, f"{picked[key]:.2%}")
+        h = portfolio.history
+        h = h[(h.bps == charge) & h.rule.isin([rule, HOLD])]
+        for field, label in [("equity", "组合净值"), ("drawdown", "组合回撤（小数）")]:
+            st.markdown(f"**{label}**")
+            st.altair_chart(
+                charts.lines(
+                    h.pivot(index="date", columns="rule", values=field)[[rule, HOLD]], label
+                ),
+                theme=None,
+                width="stretch",
+            )
+        st.markdown("**各标的收益贡献**")
+        a = portfolio.attribution
+        table = a[(a.bps == charge) & (a.rule == rule)].drop(columns=["rule", "bps"])
+        table.columns = ["标的", "初始权重", "标的收益", "收益贡献", "期末权重"]
+        st.dataframe(table.style.format({k: "{:.2%}" for k in table.columns[1:]}), hide_index=True)
+        st.caption(
+            "尚未开始的份额按现金计算，缺少交易日时沿用上次净值。权重只用于评估，不改变规则筛选。"
+        )
+        st.download_button(
+            "下载全部组合风险指标",
+            portfolio.risk.to_csv(index=False).encode("utf-8-sig"),
+            "risk.csv",
+        )
 with view:
     a, b, c, d = st.columns(4)
     a.metric("标的数量", len(bars))
@@ -288,12 +351,18 @@ with quality:
     )
     st.caption("仅使用末日前已结算的样本重新训练，估计未扣费的正收益概率。此表不参与评分。")
 with export:
+    if portfolio is None:
+        st.warning("请先在组合分析中更正权重，再导出报告。")
+        st.stop()
     st.markdown("**本次实验报告**")
     st.write(
-        "ZIP 内含模拟交易明细、日期缺口、逐标的结果、概率评分、样本外预测、净值、末日估计、汇总及运行参数。"
+        "ZIP 内含组合净值、风险、收益贡献、模拟交易明细、日期缺口、逐标的结果、概率评分、样本外预测、净值、末日估计、汇总及运行参数。"
     )
     st.caption("报告包含日期、标的代号和衍生指标。请根据数据来源的授权范围使用。")
     st.download_button(
-        "下载 ZIP", package(result, providers, trained), "stock-ai-lab.zip", mime="application/zip"
+        "下载 ZIP",
+        package(result, providers, trained, portfolio),
+        "stock-ai-lab.zip",
+        mime="application/zip",
     )
 st.caption("仅供研究。结果未模拟停牌、涨跌停、流动性及额外滑点，历史表现不能保证未来收益。")

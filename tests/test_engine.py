@@ -117,7 +117,7 @@ class ResearchTests(unittest.TestCase):
         content = package(self.result, dict.fromkeys(self.inputs, "synthetic"), self.models)
         with ZipFile(BytesIO(content)) as bundle:
             self.assertIsNone(bundle.testzip())
-            self.assertEqual(len(bundle.namelist()), 9)
+            self.assertEqual(len(bundle.namelist()), 12)
             self.assertIn("trades.csv", bundle.namelist())
             self.assertIn("gaps.csv", bundle.namelist())
             self.assertEqual(
